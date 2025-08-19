@@ -3,6 +3,7 @@ import { View, StyleSheet } from "react-native";
 import { Button } from "react-native-paper";
 import { Calendar } from "react-native-calendars";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import AtrasoPeriodico from "../components/Atraso";
 
 export default function CalendarScreen({ navigation }) {
   const [markedDates, setMarkedDates] = useState({});
@@ -38,6 +39,8 @@ export default function CalendarScreen({ navigation }) {
       >
         Ver Resumen
       </Button>
+      {/* <AtrasoPeriodico onRegistrar={() => navigation.navigate("DailyLogScreen")} />
+ */}
     </View>
   );
 }

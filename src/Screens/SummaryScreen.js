@@ -1,32 +1,47 @@
-import React, { useEffect, useState } from "react";
-import { View, StyleSheet, FlatList, ScrollView, TouchableOpacity, Alert } from "react-native";
+import React, { useState, useCallback } from "react";
+import {
+  View,
+  StyleSheet,
+  FlatList,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+} from "react-native";
 import { Text, Button } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
+
 import generatePDF from "../utils/pdfGenerator";
 import exportCSV from "../utils/csvExporter";
 
 export default function SummaryScreen() {
   const [data, setData] = useState([]);
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  // ✅ Recalcular cada vez que la pantalla vuelve al foco
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [])
+  );
 
-  // 🔹 Cargar datos y asignar id si no tiene
   const loadData = async () => {
     const stored = await AsyncStorage.getItem("periodData");
     if (stored) {
       const parsed = JSON.parse(stored);
-      const dataWithId = parsed.map((item, index) => ({
+
+      const sorted = parsed.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+      const dataWithId = sorted.map((item, index) => ({
         id: item.id?.toString() ?? index.toString(),
         ...item,
       }));
-      setData(dataWithId);
+
+      const dataConReglas = asignarNumeroDeReglaPorMes(dataWithId);
+      setData(dataConReglas);
     }
   };
 
-  // 🔹 Confirmación antes de eliminar
   const confirmDelete = (id) => {
     Alert.alert(
       "Eliminar registro",
@@ -38,42 +53,99 @@ export default function SummaryScreen() {
     );
   };
 
-  // 🔹 Eliminar item y actualizar AsyncStorage
   const deleteItem = async (id) => {
-    const updatedData = data.filter(item => item.id !== id);
-    setData([...updatedData]); // fuerza re-render
-    await AsyncStorage.setItem("periodData", JSON.stringify(updatedData));
+    const updatedData = data.filter((item) => item.id !== id);
+    const sortedData = updatedData.sort((a, b) => new Date(a.date) - new Date(b.date));
+    const dataConReglas = asignarNumeroDeReglaPorMes(sortedData);
+    setData([...dataConReglas]);
+    await AsyncStorage.setItem("periodData", JSON.stringify(dataConReglas));
   };
 
-  // 🔹 Render de cada item
-  const renderItem = ({ item }) => (
-    <View style={styles.card}>
-      {/* Botón eliminar */}
-      <TouchableOpacity
-        style={styles.deleteIcon}
-        onPress={() => confirmDelete(item.id)}
-      >
-        <MaterialIcons name="delete" size={24} color="#6850a4" />
-      </TouchableOpacity>
+  // 🔹 Duración de un periodo: buscar fin más cercano
+  const getDuration = (item) => {
+    if (!item.inicioPeriodo) return null;
+    const startDate = new Date(item.date);
+    const nextEnd = data.find(
+      (d) => d.finPeriodo && new Date(d.date) >= startDate
+    );
+    if (nextEnd) {
+      const endDate = new Date(nextEnd.date);
+      const diffDays =
+        Math.round((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
+      return diffDays;
+    }
+    return null;
+  };
 
-      <Text>📅 {item.date}</Text>
-      <Text>Flujo(s): {item.flujo}</Text>
-      <Text>Síntoma(s): {item.sintomas}</Text>
+  // 🔹 Asignar número de regla por mes
+  const asignarNumeroDeReglaPorMes = (data) => {
+    const result = [...data];
+    const reglasPorMes = {};
 
-      <View style={styles.notesContainer}>
-        <ScrollView showsVerticalScrollIndicator={true}>
-          <Text>Nota(s): {item.notas}</Text>
-        </ScrollView>
+    result.forEach((item) => {
+      if (item.inicioPeriodo) {
+        const date = new Date(item.date);
+        const key = `${date.getFullYear()}-${date.getMonth()}`;
+
+        if (!reglasPorMes[key]) {
+          reglasPorMes[key] = 1;
+        } else {
+          reglasPorMes[key]++;
+        }
+
+        item.reglaNum = reglasPorMes[key];
+      }
+    });
+
+    return result;
+  };
+
+  const renderItem = ({ item }) => {
+    const duracion = getDuration(item);
+
+    return (
+      <View style={styles.card}>
+        <TouchableOpacity
+          style={styles.deleteButton}
+          onPress={() => confirmDelete(item.id)}
+          hitSlop={{ top: 10, bottom: 10, left: 40, right: 40 }}
+        >
+          <MaterialIcons name="delete" size={22} color="#fff" />
+        </TouchableOpacity>
+
+        <Text>📅 {item.date}</Text>
+        {item.inicioPeriodo && (
+          <Text>
+            🩸 Inicio del periodo{" "}
+            {item.reglaNum ? `(Regla #${item.reglaNum} del mes)` : ""}
+          </Text>
+        )}
+        {item.finPeriodo && <Text>✅ Fin del periodo</Text>}
+        {duracion && <Text>⏳ Duración: {duracion} días</Text>}
+
+        <Text>Flujo(s): {item.flujo}</Text>
+        <Text>Síntoma(s): {item.sintomas}</Text>
+        {item.flujoPosterior ? (
+          <Text>Flujo posterior: {item.flujoPosterior}</Text>
+        ) : null}
+        {item.olorRaro ? <Text>Olor raro: {item.olorRaro}</Text> : null}
+        <Text>Náuseas: {item.nauseas ? "Sí" : "No"}</Text>
+        {item.inicioPastillas && <Text>🚀 Inicio de pastillas</Text>}
+
+        <View style={styles.notesContainer}>
+          <ScrollView showsVerticalScrollIndicator={true}>
+            <Text>Nota(s): {item.notas}</Text>
+          </ScrollView>
+        </View>
+
+        <Text>Pastilla(s): {item.pastillas ? "Sí" : "No"}</Text>
+        <Text>Relación Sexual: {item.relaciones ? "Sí" : "No"}</Text>
       </View>
-
-      <Text>Pastilla(s): {item.pastillas ? "Sí" : "No"}</Text>
-      <Text>Relación Sexual: {item.relaciones ? "Sí" : "No"}</Text>
-    </View>
-  );
+    );
+  };
 
   return (
     <View style={styles.container}>
-      {/* Lista de registros */}
       <FlatList
         style={styles.list}
         data={data}
@@ -82,20 +154,11 @@ export default function SummaryScreen() {
         contentContainerStyle={{ padding: 20 }}
       />
 
-      {/* Botones fijos */}
       <View style={styles.footer}>
-        <Button
-          mode="contained"
-          style={styles.button}
-          onPress={() => generatePDF(data)}
-        >
+        <Button mode="contained" style={styles.button} onPress={() => generatePDF(data)}>
           Exportar a PDF
         </Button>
-        <Button
-          mode="outlined"
-          style={styles.button}
-          onPress={() => exportCSV(data)}
-        >
+        <Button mode="outlined" style={styles.button} onPress={() => exportCSV(data)}>
           Exportar a CSV
         </Button>
       </View>
@@ -113,7 +176,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     position: "relative",
   },
-  deleteIcon: { position: "absolute", top: 10, right: 10 },
   notesContainer: {
     height: 100,
     marginVertical: 5,
@@ -130,8 +192,17 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     paddingBottom: 60,
   },
-  button: {
-    flex: 1,
-    marginHorizontal: 5
+  deleteButton: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    backgroundColor: "#6850a4",
+    padding: 8,
+    borderRadius: 20,
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 2,
   },
 });

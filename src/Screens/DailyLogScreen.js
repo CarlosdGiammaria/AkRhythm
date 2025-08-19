@@ -11,6 +11,14 @@ export default function DailyLogScreen({ route, navigation }) {
   const [pastillas, setPastillas] = useState(false);
   const [relaciones, setRelaciones] = useState(false);
 
+  // ✅ Nuevos campos
+  const [inicioPeriodo, setInicioPeriodo] = useState(false);
+  const [finPeriodo, setFinPeriodo] = useState(false);
+  const [flujoPosterior, setFlujoPosterior] = useState("");
+  const [olorRaro, setOlorRaro] = useState("");
+  const [nauseas, setNauseas] = useState(false);
+  const [inicioPastillas, setInicioPastillas] = useState(false);
+
   useEffect(() => {
     loadData();
   }, []);
@@ -26,16 +34,36 @@ export default function DailyLogScreen({ route, navigation }) {
         setNotas(existing.notas);
         setPastillas(existing.pastillas);
         setRelaciones(existing.relaciones);
+        setInicioPeriodo(existing.inicioPeriodo || false);
+        setFinPeriodo(existing.finPeriodo || false);
+        setFlujoPosterior(existing.flujoPosterior || "");
+        setOlorRaro(existing.olorRaro || "");
+        setNauseas(existing.nauseas || false);
+        setInicioPastillas(existing.inicioPastillas || false);
       }
     }
   };
 
   const saveData = async () => {
-    const newEntry = { date, sintomas, flujo, notas, pastillas, relaciones };
+    const newEntry = {
+      date,
+      sintomas,
+      flujo,
+      notas,
+      pastillas,
+      relaciones,
+      inicioPeriodo,
+      finPeriodo,
+      flujoPosterior,
+      olorRaro,
+      nauseas,
+      inicioPastillas,
+    };
+
     const stored = await AsyncStorage.getItem("periodData");
     let data = stored ? JSON.parse(stored) : [];
 
-    // si ya existe la fecha, reemplazar
+    // Si ya existe la fecha, reemplazar
     const index = data.findIndex((item) => item.date === date);
     if (index >= 0) {
       data[index] = newEntry;
@@ -55,9 +83,31 @@ export default function DailyLogScreen({ route, navigation }) {
       <TextInput label="Flujo (abundante, moderado, manchas)" value={flujo} onChangeText={setFlujo} style={styles.input} />
       <TextInput label="Notas" value={notas} onChangeText={setNotas} style={styles.input} />
 
+      {/* ✅ Checkboxes */}
+      <View style={styles.checkboxRow}>
+        <Checkbox status={inicioPeriodo ? "checked" : "unchecked"} onPress={() => {
+          setInicioPeriodo(!inicioPeriodo);
+          if (!inicioPeriodo) setFinPeriodo(false); // no permitir ambos
+        }} />
+        <Text>Inicio del periodo</Text>
+      </View>
+
+      <View style={styles.checkboxRow}>
+        <Checkbox status={finPeriodo ? "checked" : "unchecked"} onPress={() => {
+          setFinPeriodo(!finPeriodo);
+          if (!finPeriodo) setInicioPeriodo(false);
+        }} />
+        <Text>Fin del periodo</Text>
+      </View>
+
       <View style={styles.checkboxRow}>
         <Checkbox status={pastillas ? "checked" : "unchecked"} onPress={() => setPastillas(!pastillas)} />
         <Text>Tomé pastilla</Text>
+      </View>
+
+      <View style={styles.checkboxRow}>
+        <Checkbox status={inicioPastillas ? "checked" : "unchecked"} onPress={() => setInicioPastillas(!inicioPastillas)} />
+        <Text>🚀 Inicio de pastillas</Text>
       </View>
 
       <View style={styles.checkboxRow}>
@@ -65,9 +115,16 @@ export default function DailyLogScreen({ route, navigation }) {
         <Text>Tuve relaciones</Text>
       </View>
 
-      <Button mode="contained" onPress={saveData}>
-        Guardar
-      </Button>
+      <View style={styles.checkboxRow}>
+        <Checkbox status={nauseas ? "checked" : "unchecked"} onPress={() => setNauseas(!nauseas)} />
+        <Text>Náuseas</Text>
+      </View>
+
+      {/* ✅ Campos extra */}
+      <TextInput label="Flujo posterior al periodo" value={flujoPosterior} onChangeText={setFlujoPosterior} style={styles.input} />
+      <TextInput label="Olor raro (antes o después)" value={olorRaro} onChangeText={setOlorRaro} style={styles.input} />
+
+      <Button mode="contained" onPress={saveData}>Guardar</Button>
     </View>
   );
 }
