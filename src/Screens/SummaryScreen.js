@@ -3,22 +3,21 @@ import {
   View,
   StyleSheet,
   FlatList,
-  ScrollView,
   TouchableOpacity,
   Alert,
 } from "react-native";
-import { Text, Button } from "react-native-paper";
+import { Text, Button, Divider } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 
 import generatePDF from "../utils/pdfGenerator";
 import exportCSV from "../utils/csvExporter";
 
 export default function SummaryScreen() {
   const [data, setData] = useState([]);
+  const navigation = useNavigation(); // 👈 así accedemos a navigation
 
-  // ✅ Recalcular cada vez que la pantalla vuelve al foco
   useFocusEffect(
     useCallback(() => {
       loadData();
@@ -45,7 +44,7 @@ export default function SummaryScreen() {
   const confirmDelete = (id) => {
     Alert.alert(
       "Eliminar registro",
-      "¿Estás seguro de que deseas eliminar este registro?",
+      "¿Seguro que deseas eliminar este registro?",
       [
         { text: "Cancelar", style: "cancel" },
         { text: "Eliminar", style: "destructive", onPress: () => deleteItem(id) },
@@ -61,7 +60,6 @@ export default function SummaryScreen() {
     await AsyncStorage.setItem("periodData", JSON.stringify(dataConReglas));
   };
 
-  // 🔹 Duración de un periodo: buscar fin más cercano
   const getDuration = (item) => {
     if (!item.inicioPeriodo) return null;
     const startDate = new Date(item.date);
@@ -77,7 +75,6 @@ export default function SummaryScreen() {
     return null;
   };
 
-  // 🔹 Asignar número de regla por mes
   const asignarNumeroDeReglaPorMes = (data) => {
     const result = [...data];
     const reglasPorMes = {};
@@ -105,60 +102,84 @@ export default function SummaryScreen() {
 
     return (
       <View style={styles.card}>
-        <TouchableOpacity
-          style={styles.deleteButton}
-          onPress={() => confirmDelete(item.id)}
-          hitSlop={{ top: 10, bottom: 10, left: 40, right: 40 }}
-        >
-          <MaterialIcons name="delete" size={22} color="#fff" />
-        </TouchableOpacity>
+        <View style={styles.cardHeader}>
+          <Text style={styles.date}>📅 {item.date}</Text>
+          <TouchableOpacity
+            onPress={() => confirmDelete(item.id)}
+            style={styles.deleteButton}
+          >
+            <MaterialIcons name="delete" size={20} color="#fff" />
+          </TouchableOpacity>
+        </View>
 
-        <Text>📅 {item.date}</Text>
         {item.inicioPeriodo && (
-          <Text>
-            🩸 Inicio del periodo{" "}
+          <Text style={styles.highlight}>
+            🚨 Inicio del periodo{" "}
             {item.reglaNum ? `(Regla #${item.reglaNum} del mes)` : ""}
           </Text>
         )}
-        {item.finPeriodo && <Text>✅ Fin del periodo</Text>}
+        {item.finPeriodo && <Text style={styles.highlight}>✅ Fin del periodo</Text>}
         {duracion && <Text>⏳ Duración: {duracion} días</Text>}
 
-        <Text>Flujo(s): {item.flujo}</Text>
-        <Text>Síntoma(s): {item.sintomas}</Text>
+        <Divider style={{ marginVertical: 6 }} />
+
+        <Text>🌊 Flujo: {item.flujo || "—"}</Text>
+        <Text>🤕 Síntomas: {item.sintomas || "—"}</Text>
         {item.flujoPosterior ? (
-          <Text>Flujo posterior: {item.flujoPosterior}</Text>
+          <Text>💧 Flujo posterior: {item.flujoPosterior}</Text>
         ) : null}
-        {item.olorRaro ? <Text>Olor raro: {item.olorRaro}</Text> : null}
-        <Text>Náuseas: {item.nauseas ? "Sí" : "No"}</Text>
+        {item.olorRaro ? <Text>👃 Olor raro: {item.olorRaro}</Text> : null}
+        <Text>🤢 Náuseas: {item.nauseas ? "Sí" : "No"}</Text>
         {item.inicioPastillas && <Text>🚀 Inicio de pastillas</Text>}
 
+        <Divider style={{ marginVertical: 6 }} />
+
+        <Text style={styles.notesLabel}>📝 Notas</Text>
         <View style={styles.notesContainer}>
-          <ScrollView showsVerticalScrollIndicator={true}>
-            <Text>Nota(s): {item.notas}</Text>
-          </ScrollView>
+          <Text style={item.notas ? styles.notesText : styles.notesEmpty}>
+            {item.notas || "Sin notas registradas"}
+          </Text>
         </View>
 
-        <Text>Pastilla(s): {item.pastillas ? "Sí" : "No"}</Text>
-        <Text>Relación Sexual: {item.relaciones ? "Sí" : "No"}</Text>
+        <Divider style={{ marginVertical: 6 }} />
+
+        <Text>💊 Pastillas: {item.pastillas ? "Sí" : "No"}</Text>
+        <Text>❤️ Relación Sexual: {item.relaciones ? "Sí" : "No"}</Text>
       </View>
     );
   };
 
   return (
     <View style={styles.container}>
+      {/* HEADER PERSONALIZADO 👇 */}
+      <View style={styles.headerContainer}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <MaterialIcons name="arrow-back-ios-new" size={24} color="#333" />
+        </TouchableOpacity>
+        <Text style={styles.Title}>Resumen</Text>
+      </View>
+
       <FlatList
         style={styles.list}
         data={data}
         keyExtractor={(item, index) => item.id ?? index.toString()}
         renderItem={renderItem}
-        contentContainerStyle={{ padding: 20 }}
+        contentContainerStyle={{ padding: 15 }}
       />
 
       <View style={styles.footer}>
-        <Button mode="contained" style={styles.button} onPress={() => generatePDF(data)}>
+        <Button
+          mode="contained"
+          style={styles.buttonPrimary}
+          onPress={() => generatePDF(data)}
+        >
           Exportar a PDF
         </Button>
-        <Button mode="outlined" style={styles.button} onPress={() => exportCSV(data)}>
+        <Button
+          mode="outlined"
+          style={styles.buttonSecondary}
+          onPress={() => exportCSV(data)}
+        >
           Exportar a CSV
         </Button>
       </View>
@@ -167,42 +188,88 @@ export default function SummaryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: {
+    flex: 1,
+    backgroundColor: "#fafafa"
+  },
+  headerContainer: {
+    marginTop: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    paddingHorizontal: 15,
+  },
+  Title: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 24,
+    fontFamily: 'LeagueSpartan_600SemiBold',
+    color: '#333',
+    marginRight: 24, // para centrar el texto pese al ícono
+  },
   list: { flex: 1 },
   card: {
-    padding: 15,
-    backgroundColor: "#f5f5f5",
-    borderRadius: 10,
-    marginBottom: 10,
-    position: "relative",
+    padding: 16,
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    marginBottom: 15,
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  cardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  date: {
+    fontWeight: "600",
+    fontSize: 16,
+    color: "#333",
+  },
+  highlight: {
+    fontWeight: "600",
+    color: "#6850a4",
+    marginBottom: 3,
+  },
+  notesLabel: {
+    fontWeight: "600",
+    marginBottom: 3,
   },
   notesContainer: {
-    height: 100,
-    marginVertical: 5,
-    backgroundColor: "#fff",
-    borderRadius: 8,
-    padding: 5,
+    minHeight: 60,
+    backgroundColor: "#f9f9f9",
+    borderRadius: 10,
+    padding: 8,
   },
+  notesText: { color: "#333" },
+  notesEmpty: { color: "#aaa", fontStyle: "italic" },
   footer: {
     flexDirection: "row",
     justifyContent: "space-around",
-    padding: 10,
+    padding: 15,
     borderTopWidth: 1,
-    borderColor: "#ddd",
+    borderColor: "#eee",
     backgroundColor: "#fff",
-    paddingBottom: 60,
+    paddingBottom: 40,
+  },
+  buttonPrimary: {
+    borderRadius: 25,
+    flex: 1,
+    marginHorizontal: 5,
+  },
+  buttonSecondary: {
+    borderRadius: 25,
+    flex: 1,
+    marginHorizontal: 5,
   },
   deleteButton: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    backgroundColor: "#6850a4",
-    padding: 8,
+    backgroundColor: "#d9534f",
+    padding: 6,
     borderRadius: 20,
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 2,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });

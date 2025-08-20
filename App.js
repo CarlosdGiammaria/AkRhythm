@@ -14,14 +14,17 @@ export default function App() {
     <PaperProvider>
       <NavigationContainer>
         <Stack.Navigator>
-          <Stack.Screen name="Calendario" component={CalendarScreen} />
+          <Stack.Screen name="Calendario"
+            options={{ headerShown: false }}
+            component={CalendarScreen} />
           <Stack.Screen
             name="DailyLogScreen"
             component={DailyLogScreen}
-            options={{ title: "Registro Diario" }}
+            options={{ headerShown: false }}
           />
-
-          <Stack.Screen name="Resumen" component={SummaryScreen} />
+          <Stack.Screen name="Resumen"
+            options={{ headerShown: false }}
+            component={SummaryScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </PaperProvider>

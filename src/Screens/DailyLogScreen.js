@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { View, StyleSheet } from "react-native";
-import { Button, TextInput, Checkbox, Text } from "react-native-paper";
+import { View, StyleSheet, ScrollView } from "react-native";
+import { Button, TextInput, Checkbox, Text, Appbar } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LinearGradient } from "expo-linear-gradient";
 
 export default function DailyLogScreen({ route, navigation }) {
   const { date } = route.params;
@@ -72,66 +73,159 @@ export default function DailyLogScreen({ route, navigation }) {
     }
 
     await AsyncStorage.setItem("periodData", JSON.stringify(data));
+
+    // ✅ Limpiar inputs después de guardar
+    setSintomas("");
+    setFlujo("");
+    setNotas("");
+    setPastillas(false);
+    setRelaciones(false);
+    setInicioPeriodo(false);
+    setFinPeriodo(false);
+    setFlujoPosterior("");
+    setOlorRaro("");
+    setNauseas(false);
+    setInicioPastillas(false);
+
+    // ✅ Vuelve atrás después de limpiar
     navigation.goBack();
   };
 
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Registro del {date}</Text>
+    <LinearGradient
+      colors={["#fce4ec", "#f3e5f5", "#e1f5fe"]}
+      style={{ flex: 1 }}
+    >
+      {/* ✅ Barra superior personalizada */}
+      <Appbar.Header style={{ backgroundColor: "#ec407a" }}>
+        <Appbar.BackAction onPress={() => navigation.goBack()} color="white" />
+        <Appbar.Content title={`🌸 Registro ${date}`} titleStyle={{ color: "white" }} />
+        <Appbar.Action icon="content-save" color="white" onPress={saveData} />
+      </Appbar.Header>
 
-      <TextInput label="Síntomas" value={sintomas} onChangeText={setSintomas} style={styles.input} />
-      <TextInput label="Flujo (abundante, moderado, manchas)" value={flujo} onChangeText={setFlujo} style={styles.input} />
-      <TextInput label="Notas" value={notas} onChangeText={setNotas} style={styles.input} />
+      <ScrollView style={styles.container}>
+        <TextInput
+          label="🌸 Síntomas"
+          value={sintomas}
+          onChangeText={setSintomas}
+          style={styles.input}
+          mode="outlined"
+        />
+        <TextInput
+          label="💧 Flujo (abundante, moderado, manchas)"
+          value={flujo}
+          onChangeText={setFlujo}
+          style={styles.input}
+          mode="outlined"
+        />
+        <TextInput
+          label="📝 Notas"
+          value={notas}
+          onChangeText={setNotas}
+          style={styles.input}
+          mode="outlined"
+          multiline
+        />
 
-      {/* ✅ Checkboxes */}
-      <View style={styles.checkboxRow}>
-        <Checkbox status={inicioPeriodo ? "checked" : "unchecked"} onPress={() => {
-          setInicioPeriodo(!inicioPeriodo);
-          if (!inicioPeriodo) setFinPeriodo(false); // no permitir ambos
-        }} />
-        <Text>Inicio del periodo</Text>
-      </View>
+        {/* ✅ Checkboxes más amigables */}
+        <View style={styles.checkboxRow}>
+          <Checkbox
+            status={inicioPeriodo ? "checked" : "unchecked"}
+            onPress={() => {
+              setInicioPeriodo(!inicioPeriodo);
+              if (!inicioPeriodo) setFinPeriodo(false);
+            }}
+            color="#ec407a"
+          />
+          <Text>🌺 Inicio del periodo</Text>
+        </View>
 
-      <View style={styles.checkboxRow}>
-        <Checkbox status={finPeriodo ? "checked" : "unchecked"} onPress={() => {
-          setFinPeriodo(!finPeriodo);
-          if (!finPeriodo) setInicioPeriodo(false);
-        }} />
-        <Text>Fin del periodo</Text>
-      </View>
+        <View style={styles.checkboxRow}>
+          <Checkbox
+            status={finPeriodo ? "checked" : "unchecked"}
+            onPress={() => {
+              setFinPeriodo(!finPeriodo);
+              if (!finPeriodo) setInicioPeriodo(false);
+            }}
+            color="#ab47bc"
+          />
+          <Text>🌙 Fin del periodo</Text>
+        </View>
 
-      <View style={styles.checkboxRow}>
-        <Checkbox status={pastillas ? "checked" : "unchecked"} onPress={() => setPastillas(!pastillas)} />
-        <Text>Tomé pastilla</Text>
-      </View>
+        <View style={styles.checkboxRow}>
+          <Checkbox
+            status={pastillas ? "checked" : "unchecked"}
+            onPress={() => setPastillas(!pastillas)}
+            color="#29b6f6"
+          />
+          <Text>💊 Tomé pastilla</Text>
+        </View>
 
-      <View style={styles.checkboxRow}>
-        <Checkbox status={inicioPastillas ? "checked" : "unchecked"} onPress={() => setInicioPastillas(!inicioPastillas)} />
-        <Text>🚀 Inicio de pastillas</Text>
-      </View>
+        <View style={styles.checkboxRow}>
+          <Checkbox
+            status={inicioPastillas ? "checked" : "unchecked"}
+            onPress={() => setInicioPastillas(!inicioPastillas)}
+            color="#ff7043"
+          />
+          <Text>🚀 Inicio de pastillas</Text>
+        </View>
 
-      <View style={styles.checkboxRow}>
-        <Checkbox status={relaciones ? "checked" : "unchecked"} onPress={() => setRelaciones(!relaciones)} />
-        <Text>Tuve relaciones</Text>
-      </View>
+        <View style={styles.checkboxRow}>
+          <Checkbox
+            status={relaciones ? "checked" : "unchecked"}
+            onPress={() => setRelaciones(!relaciones)}
+            color="#f06292"
+          />
+          <Text>💖 Tuve relaciones</Text>
+        </View>
 
-      <View style={styles.checkboxRow}>
-        <Checkbox status={nauseas ? "checked" : "unchecked"} onPress={() => setNauseas(!nauseas)} />
-        <Text>Náuseas</Text>
-      </View>
+        <View style={styles.checkboxRow}>
+          <Checkbox
+            status={nauseas ? "checked" : "unchecked"}
+            onPress={() => setNauseas(!nauseas)}
+            color="#ffb74d"
+          />
+          <Text>🤢 Náuseas</Text>
+        </View>
 
-      {/* ✅ Campos extra */}
-      <TextInput label="Flujo posterior al periodo" value={flujoPosterior} onChangeText={setFlujoPosterior} style={styles.input} />
-      <TextInput label="Olor raro (antes o después)" value={olorRaro} onChangeText={setOlorRaro} style={styles.input} />
-
-      <Button mode="contained" onPress={saveData}>Guardar</Button>
-    </View>
+        {/* ✅ Campos extra */}
+        <View style={styles.containerInfe}>
+          <TextInput
+            label="🌼 Flujo posterior al periodo"
+            value={flujoPosterior}
+            onChangeText={setFlujoPosterior}
+            style={styles.input}
+            mode="outlined"
+          />
+          <TextInput
+            label="🌸 Olor raro (antes o después)"
+            value={olorRaro}
+            onChangeText={setOlorRaro}
+            style={styles.input}
+            mode="outlined"
+          />
+        </View>
+      </ScrollView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: "#fff" },
-  title: { fontSize: 18, marginBottom: 20 },
-  input: { marginBottom: 15 },
-  checkboxRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
+  container: {
+    padding: 20,
+  },
+  input: {
+    marginBottom: 15,
+    backgroundColor: "white",
+    borderRadius: 12,
+  },
+  checkboxRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  containerInfe: {
+    marginBottom: 50,
+  },
 });
