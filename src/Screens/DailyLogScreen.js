@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { View, StyleSheet, ScrollView } from "react-native";
-import { Button, TextInput, Checkbox, Text, Appbar } from "react-native-paper";
+import { TextInput, Checkbox, Text, Appbar } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
+import { EventBus } from "../utils/EventBus";
 
 export default function DailyLogScreen({ route, navigation }) {
   const { date } = route.params;
@@ -47,6 +48,7 @@ export default function DailyLogScreen({ route, navigation }) {
 
   const saveData = async () => {
     const newEntry = {
+      id: `entry-${date}`,
       date,
       sintomas,
       flujo,
@@ -73,6 +75,7 @@ export default function DailyLogScreen({ route, navigation }) {
     }
 
     await AsyncStorage.setItem("periodData", JSON.stringify(data));
+    EventBus.emit("dataUpdated");
 
     // ✅ Limpiar inputs después de guardar
     setSintomas("");
@@ -91,16 +94,16 @@ export default function DailyLogScreen({ route, navigation }) {
     navigation.goBack();
   };
 
-
   return (
-    <LinearGradient
-      colors={["#fce4ec", "#f3e5f5", "#e1f5fe"]}
-      style={{ flex: 1 }}
+    <View style={{ flex: 1 }}
     >
       {/* ✅ Barra superior personalizada */}
-      <Appbar.Header style={{ backgroundColor: "#ec407a" }}>
+      <Appbar.Header style={{ backgroundColor: "#2e335a" }}>
         <Appbar.BackAction onPress={() => navigation.goBack()} color="white" />
-        <Appbar.Content title={`🌸 Registro ${date}`} titleStyle={{ color: "white" }} />
+        <Appbar.Content
+          title={`🌸 Registro ${date}`}
+          titleStyle={{ color: "white", fontFamily: "Poppins_600SemiBold" }}
+        />
         <Appbar.Action icon="content-save" color="white" onPress={saveData} />
       </Appbar.Header>
 
@@ -111,6 +114,7 @@ export default function DailyLogScreen({ route, navigation }) {
           onChangeText={setSintomas}
           style={styles.input}
           mode="outlined"
+          theme={{ fonts: { regular: { fontFamily: "Poppins_400Regular" } } }}
         />
         <TextInput
           label="💧 Flujo (abundante, moderado, manchas)"
@@ -118,6 +122,7 @@ export default function DailyLogScreen({ route, navigation }) {
           onChangeText={setFlujo}
           style={styles.input}
           mode="outlined"
+          theme={{ fonts: { regular: { fontFamily: "Poppins_400Regular" } } }}
         />
         <TextInput
           label="📝 Notas"
@@ -126,9 +131,10 @@ export default function DailyLogScreen({ route, navigation }) {
           style={styles.input}
           mode="outlined"
           multiline
+          theme={{ fonts: { regular: { fontFamily: "Poppins_400Regular" } } }}
         />
 
-        {/* ✅ Checkboxes más amigables */}
+        {/* ✅ Checkboxes con fuente */}
         <View style={styles.checkboxRow}>
           <Checkbox
             status={inicioPeriodo ? "checked" : "unchecked"}
@@ -138,7 +144,7 @@ export default function DailyLogScreen({ route, navigation }) {
             }}
             color="#ec407a"
           />
-          <Text>🌺 Inicio del periodo</Text>
+          <Text style={styles.checkboxText}>🌺 Inicio del periodo</Text>
         </View>
 
         <View style={styles.checkboxRow}>
@@ -150,7 +156,7 @@ export default function DailyLogScreen({ route, navigation }) {
             }}
             color="#ab47bc"
           />
-          <Text>🌙 Fin del periodo</Text>
+          <Text style={styles.checkboxText}>🌙 Fin del periodo</Text>
         </View>
 
         <View style={styles.checkboxRow}>
@@ -159,7 +165,7 @@ export default function DailyLogScreen({ route, navigation }) {
             onPress={() => setPastillas(!pastillas)}
             color="#29b6f6"
           />
-          <Text>💊 Tomé pastilla</Text>
+          <Text style={styles.checkboxText}>💊 Tomé pastilla</Text>
         </View>
 
         <View style={styles.checkboxRow}>
@@ -168,7 +174,7 @@ export default function DailyLogScreen({ route, navigation }) {
             onPress={() => setInicioPastillas(!inicioPastillas)}
             color="#ff7043"
           />
-          <Text>🚀 Inicio de pastillas</Text>
+          <Text style={styles.checkboxText}>🚀 Inicio de pastillas</Text>
         </View>
 
         <View style={styles.checkboxRow}>
@@ -177,7 +183,7 @@ export default function DailyLogScreen({ route, navigation }) {
             onPress={() => setRelaciones(!relaciones)}
             color="#f06292"
           />
-          <Text>💖 Tuve relaciones</Text>
+          <Text style={styles.checkboxText}>💖 Tuve relaciones</Text>
         </View>
 
         <View style={styles.checkboxRow}>
@@ -186,7 +192,7 @@ export default function DailyLogScreen({ route, navigation }) {
             onPress={() => setNauseas(!nauseas)}
             color="#ffb74d"
           />
-          <Text>🤢 Náuseas</Text>
+          <Text style={styles.checkboxText}>🤢 Náuseas</Text>
         </View>
 
         {/* ✅ Campos extra */}
@@ -197,6 +203,7 @@ export default function DailyLogScreen({ route, navigation }) {
             onChangeText={setFlujoPosterior}
             style={styles.input}
             mode="outlined"
+            theme={{ fonts: { regular: { fontFamily: "Poppins_400Regular" } } }}
           />
           <TextInput
             label="🌸 Olor raro (antes o después)"
@@ -204,10 +211,11 @@ export default function DailyLogScreen({ route, navigation }) {
             onChangeText={setOlorRaro}
             style={styles.input}
             mode="outlined"
+            theme={{ fonts: { regular: { fontFamily: "Poppins_400Regular" } } }}
           />
         </View>
       </ScrollView>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -219,11 +227,16 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     backgroundColor: "white",
     borderRadius: 12,
+    fontFamily: "Poppins_400Regular",
   },
   checkboxRow: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 12,
+  },
+  checkboxText: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 16,
   },
   containerInfe: {
     marginBottom: 50,

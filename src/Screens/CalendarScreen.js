@@ -1,93 +1,125 @@
-import React, { useState, useEffect } from "react";
-import { StyleSheet, Animated, useColorScheme } from "react-native";
+import React, { useState, useEffect, useRef } from "react";
+import { View, StyleSheet, Animated, TouchableOpacity, Text } from "react-native";
 import { Calendar } from "react-native-calendars";
-import { LinearGradient } from "expo-linear-gradient";
-import { FAB } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+import AtrasoPeriodico from "../components/Atraso"; // 🔹 Importar el nuevo componente
 
 export default function CalendarScreen({ navigation }) {
   const [markedDates, setMarkedDates] = useState({});
-  const fadeAnim = new Animated.Value(0);
-  const scheme = useColorScheme();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     loadData();
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 800,
-      useNativeDriver: true,
-    }).start();
   }, []);
 
   const loadData = async () => {
-    const data = await AsyncStorage.getItem("periodData");
-    if (data) {
-      const parsed = JSON.parse(data);
-      const marks = {};
-      parsed.forEach((item) => {
-        marks[item.date] = { marked: true, dotColor: "#ff4d6d" };
-      });
-      setMarkedDates(marks);
+    try {
+      const data = await AsyncStorage.getItem("periodData");
+      if (data) {
+        const parsed = JSON.parse(data);
+        const marks = {};
+        parsed.forEach((item) => {
+          marks[item.date] = {
+            marked: true,
+            selected: true,
+            selectedColor: "#cdb4db",
+          };
+        });
+        setMarkedDates(marks);
+      }
+    } catch (error) {
+      console.error("Error cargando datos:", error);
     }
   };
 
-  const isDark = scheme === "dark";
+  const animatePress = () => {
+    Animated.sequence([
+      Animated.timing(scaleAnim, { toValue: 1.1, duration: 150, useNativeDriver: true }),
+      Animated.timing(scaleAnim, { toValue: 1, duration: 150, useNativeDriver: true }),
+    ]).start();
+  };
 
   return (
-    <LinearGradient
-      colors={isDark ? ["#1e1e2e", "#121212"] : ["#cdb4db", "#b5e2fa", "#dee2ff"]}
-      style={styles.gradient}
-    >
-      <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
-        <Calendar
-          markedDates={markedDates}
-          theme={{
-            backgroundColor: "transparent",
-            calendarBackground: isDark ? "#1e1e2e" : "white",
-            textSectionTitleColor: isDark ? "#a5b4fc" : "#7b2cbf",
-            selectedDayBackgroundColor: isDark ? "#6366f1" : "#7b2cbf",
-            selectedDayTextColor: "#fff",
-            todayTextColor: isDark ? "#60a5fa" : "#4361ee",
-            dayTextColor: isDark ? "#f3f4f6" : "#3a0ca3",
-            arrowColor: isDark ? "#818cf8" : "#7209b7",
-            monthTextColor: isDark ? "#c7d2fe" : "#560bad",
-            textDayFontWeight: "500",
-            textMonthFontSize: 18,
-            textDayFontSize: 15,
-          }}
-          onDayPress={(day) =>
-            navigation.navigate("DailyLogScreen", { date: day.dateString })
+    <View style={styles.font}>
+      <View style={styles.container}>
+
+        {/* 🔹 Widget de atraso arriba del calendario */}
+        <AtrasoPeriodico 
+          onRegistrar={() =>
+            navigation.navigate("DailyLogScreen", { date: new Date().toISOString().split("T")[0] })
           }
         />
 
-        <FAB
-          icon="chart-bar"
-          label="Resumen"
+        <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+          <Calendar
+            markedDates={markedDates}
+            onDayPress={(day) => {
+              animatePress();
+              navigation.navigate("DailyLogScreen", { date: day.dateString });
+            }}
+            theme={{
+              todayTextColor: "#2e335a",
+              selectedDayBackgroundColor: "#b5e48c",
+              arrowColor: "#7400b8",
+              monthTextColor: "#3a0ca3",
+              textDayFontWeight: "400",
+              textMonthFontSize: 20,
+              textDayFontSize: 16,
+              // 👇 Tipografías Poppins
+              textMonthFontFamily: "Poppins_700Bold",
+              textDayFontFamily: "Poppins_400Regular",
+              textDayHeaderFontFamily: "Poppins_600SemiBold",
+            }}
+            style={styles.calendar}
+          />
+        </Animated.View>
+
+        {/* Botón flotante */}
+        <TouchableOpacity
           style={styles.fab}
-          color="#fff"
           onPress={() => navigation.navigate("Resumen")}
-        />
-      </Animated.View>
-    </LinearGradient>
+        >
+          <Ionicons name="stats-chart" size={24} color="#2e335a" />
+          <Text style={styles.fabText}>Resumen</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  gradient: {
+  font: {
     flex: 1,
+    backgroundColor:"#2e335a"
   },
   container: {
     flex: 1,
-    padding: 16,
-    justifyContent: "center",
+    padding: 15,
+  },
+  calendar: {
+    borderRadius: 20,
+    elevation: 5,
+    backgroundColor: "white",
+    padding: 10,
   },
   fab: {
     position: "absolute",
-    margin: 16,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#7b2cbf",
+    bottom: 40,
+    right: 20,
+    backgroundColor: "white",
     borderRadius: 30,
-    elevation: 5,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    elevation: 6,
+  },
+  fabText: {
+    color: "#2e335a",
+    marginLeft: 8,
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 16,
   },
 });

@@ -10,13 +10,14 @@ import { Text, Button, Divider } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { EventBus } from "../utils/EventBus";
 
 import generatePDF from "../utils/pdfGenerator";
 import exportCSV from "../utils/csvExporter";
 
 export default function SummaryScreen() {
   const [data, setData] = useState([]);
-  const navigation = useNavigation(); // 👈 así accedemos a navigation
+  const navigation = useNavigation();
 
   useFocusEffect(
     useCallback(() => {
@@ -58,6 +59,7 @@ export default function SummaryScreen() {
     const dataConReglas = asignarNumeroDeReglaPorMes(sortedData);
     setData([...dataConReglas]);
     await AsyncStorage.setItem("periodData", JSON.stringify(dataConReglas));
+    EventBus.emit("dataUpdated");
   };
 
   const getDuration = (item) => {
@@ -119,18 +121,24 @@ export default function SummaryScreen() {
           </Text>
         )}
         {item.finPeriodo && <Text style={styles.highlight}>✅ Fin del periodo</Text>}
-        {duracion && <Text>⏳ Duración: {duracion} días</Text>}
+        {duracion && (
+          <Text style={styles.regular}>⏳ Duración: {duracion} días</Text>
+        )}
 
         <Divider style={{ marginVertical: 6 }} />
 
-        <Text>🌊 Flujo: {item.flujo || "—"}</Text>
-        <Text>🤕 Síntomas: {item.sintomas || "—"}</Text>
+        <Text style={styles.regular}>🌊 Flujo: {item.flujo || "—"}</Text>
+        <Text style={styles.regular}>🤕 Síntomas: {item.sintomas || "—"}</Text>
         {item.flujoPosterior ? (
-          <Text>💧 Flujo posterior: {item.flujoPosterior}</Text>
+          <Text style={styles.regular}>💧 Flujo posterior: {item.flujoPosterior}</Text>
         ) : null}
-        {item.olorRaro ? <Text>👃 Olor raro: {item.olorRaro}</Text> : null}
-        <Text>🤢 Náuseas: {item.nauseas ? "Sí" : "No"}</Text>
-        {item.inicioPastillas && <Text>🚀 Inicio de pastillas</Text>}
+        {item.olorRaro ? (
+          <Text style={styles.regular}>👃 Olor raro: {item.olorRaro}</Text>
+        ) : null}
+        <Text style={styles.regular}>🤢 Náuseas: {item.nauseas ? "Sí" : "No"}</Text>
+        {item.inicioPastillas && (
+          <Text style={styles.regular}>🚀 Inicio de pastillas</Text>
+        )}
 
         <Divider style={{ marginVertical: 6 }} />
 
@@ -143,18 +151,22 @@ export default function SummaryScreen() {
 
         <Divider style={{ marginVertical: 6 }} />
 
-        <Text>💊 Pastillas: {item.pastillas ? "Sí" : "No"}</Text>
-        <Text>❤️ Relación Sexual: {item.relaciones ? "Sí" : "No"}</Text>
+        <Text style={styles.regular}>
+          💊 Pastillas: {item.pastillas ? "Sí" : "No"}
+        </Text>
+        <Text style={styles.regular}>
+          ❤️ Relación Sexual: {item.relaciones ? "Sí" : "No"}
+        </Text>
       </View>
     );
   };
 
   return (
     <View style={styles.container}>
-      {/* HEADER PERSONALIZADO 👇 */}
+      {/* HEADER */}
       <View style={styles.headerContainer}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <MaterialIcons name="arrow-back-ios-new" size={24} color="#333" />
+          <MaterialIcons name="arrow-back-ios-new" size={24} color="white" />
         </TouchableOpacity>
         <Text style={styles.Title}>Resumen</Text>
       </View>
@@ -162,7 +174,7 @@ export default function SummaryScreen() {
       <FlatList
         style={styles.list}
         data={data}
-        keyExtractor={(item, index) => item.id ?? index.toString()}
+        keyExtractor={(item) => item.id}
         renderItem={renderItem}
         contentContainerStyle={{ padding: 15 }}
       />
@@ -171,6 +183,7 @@ export default function SummaryScreen() {
         <Button
           mode="contained"
           style={styles.buttonPrimary}
+          labelStyle={{ fontFamily: "Poppins_600SemiBold" }}
           onPress={() => generatePDF(data)}
         >
           Exportar a PDF
@@ -178,6 +191,7 @@ export default function SummaryScreen() {
         <Button
           mode="outlined"
           style={styles.buttonSecondary}
+          labelStyle={{ fontFamily: "Poppins_600SemiBold" }}
           onPress={() => exportCSV(data)}
         >
           Exportar a CSV
@@ -190,22 +204,22 @@ export default function SummaryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fafafa"
+    backgroundColor: "#2e335a",
   },
   headerContainer: {
     marginTop: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 10,
     paddingHorizontal: 15,
   },
   Title: {
     flex: 1,
-    textAlign: 'center',
+    textAlign: "center",
     fontSize: 24,
-    fontFamily: 'LeagueSpartan_600SemiBold',
-    color: '#333',
-    marginRight: 24, // para centrar el texto pese al ícono
+    fontFamily: "Poppins_600SemiBold",
+    color: "white",
+    marginRight: 24,
   },
   list: { flex: 1 },
   card: {
@@ -225,18 +239,24 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   date: {
-    fontWeight: "600",
+    fontFamily: "Poppins_600SemiBold",
     fontSize: 16,
     color: "#333",
   },
   highlight: {
-    fontWeight: "600",
+    fontFamily: "Poppins_600SemiBold",
     color: "#6850a4",
     marginBottom: 3,
   },
+  regular: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 15,
+    color: "#333",
+  },
   notesLabel: {
-    fontWeight: "600",
+    fontFamily: "Poppins_600SemiBold",
     marginBottom: 3,
+    fontSize: 15,
   },
   notesContainer: {
     minHeight: 60,
@@ -244,8 +264,15 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 8,
   },
-  notesText: { color: "#333" },
-  notesEmpty: { color: "#aaa", fontStyle: "italic" },
+  notesText: {
+    fontFamily: "Poppins_400Regular",
+    color: "#333",
+  },
+  notesEmpty: {
+    fontFamily: "Poppins_400Regular",
+    color: "#aaa",
+    fontStyle: "italic",
+  },
   footer: {
     flexDirection: "row",
     justifyContent: "space-around",

@@ -1,19 +1,22 @@
 import React, { useEffect, useState, useRef } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Animated } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LinearGradient } from "expo-linear-gradient";
+import { EventBus } from "../utils/EventBus";
 
 export default function AtrasoPeriodico({ onRegistrar }) {
-  const [atraso, setAtraso] = useState(null);
+  const [mensaje, setMensaje] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
 
+  // ✅ Calcular duración promedio entre inicios de periodo
   const calcularDuracionMediaCiclos = (data) => {
     const inicios = data
-      .filter(d => d.inicioPeriodo)
+      .filter((d) => d.inicioPeriodo)
       .sort((a, b) => new Date(a.date) - new Date(b.date))
-      .map(d => new Date(d.date));
+      .map((d) => new Date(d.date));
 
     if (inicios.length < 2) return null;
 
@@ -22,50 +25,53 @@ export default function AtrasoPeriodico({ onRegistrar }) {
       sumaDias += (inicios[i] - inicios[i - 1]) / (1000 * 60 * 60 * 24);
     }
 
-    return sumaDias / (inicios.length - 1);
+    return Math.round(sumaDias / (inicios.length - 1));
   };
 
-  const calcularAtraso = (data) => {
+  // ✅ Calcular atraso o días que faltan
+  const calcularEstadoPeriodo = (data) => {
     const duracionMedia = calcularDuracionMediaCiclos(data);
     if (!duracionMedia) return null;
 
-    const inicios = data.filter(d => d.inicioPeriodo).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const inicios = data
+      .filter((d) => d.inicioPeriodo)
+      .sort((a, b) => new Date(b.date) - new Date(a.date));
+
     if (inicios.length === 0) return null;
 
     const ultimaFecha = new Date(inicios[0].date);
     const fechaEsperada = new Date(ultimaFecha);
-    fechaEsperada.setDate(fechaEsperada.getDate() + duracionMedia);
+    fechaEsperada.setDate(ultimaFecha.getDate() + duracionMedia);
 
     const hoy = new Date();
     const diff = Math.floor((hoy - fechaEsperada) / (1000 * 60 * 60 * 24));
 
-    return diff > 0 ? diff : 0;
+    if (diff === 0) return { dias: 0, tipo: "esperado" };
+    if (diff < 0) return { dias: Math.abs(diff), tipo: "faltan" };
+    return { dias: diff, tipo: "atraso" };
   };
 
+  // ✅ Escuchar cambios en los datos con EventBus
   useEffect(() => {
     const fetchData = async () => {
-      try {
-        const stored = await AsyncStorage.getItem("periodData");
-        if (stored) {
-          const data = JSON.parse(stored);
-          const atrasoCalculado = calcularAtraso(data);
-          setAtraso(atrasoCalculado);
-        } else {
-          setAtraso(null);
-        }
-      } catch (error) {
-        console.log("Error leyendo datos para atraso:", error);
-        setAtraso(null);
-      } finally {
-        setLoading(false);
-      }
+      const stored = await AsyncStorage.getItem("periodData");
+      const data = stored ? JSON.parse(stored) : [];
+      const estado = calcularEstadoPeriodo(data);
+      setMensaje(estado);
+      setLoading(false);
     };
 
     fetchData();
+
+    const subscription = EventBus.on("dataUpdated", fetchData);
+    return () => {
+      EventBus.off(subscription);
+    };
   }, []);
 
+  // ✅ Animación al mostrar datos
   useEffect(() => {
-    if (atraso !== null && atraso > 0) {
+    if (mensaje !== null) {
       Animated.parallel([
         Animated.timing(fadeAnim, {
           toValue: 1,
@@ -79,86 +85,110 @@ export default function AtrasoPeriodico({ onRegistrar }) {
         }),
       ]).start();
     }
-  }, [atraso]);
+  }, [mensaje]);
 
   if (loading) {
     return (
       <View style={styles.container}>
-        <Text>Cargando información de atraso...</Text>
+        <Text style={styles.label}>Cargando información...</Text>
       </View>
     );
   }
 
-  if (atraso === null) {
+  if (mensaje === null) {
     return (
       <View style={styles.container}>
-        <Text>No hay suficientes datos para calcular el atraso.</Text>
+        <Text style={styles.label}>No hay suficientes datos para calcular el período.</Text>
       </View>
     );
   }
 
-  const getColor = () => {
-    if (atraso === 0) return "#000";
-    if (atraso <= 3) return "#f1c40f"; // amarillo
-    if (atraso <= 7) return "#e67e22"; // naranja
-    return "#e74c3c"; // rojo
+  const renderTexto = () => {
+    if (mensaje.tipo === "esperado") return "Día(s) para el próximo período";
+    if (mensaje.tipo === "faltan") return "Día(s) para el próximo período";
+    if (mensaje.tipo === "atraso") return "Día(s) de atraso";
   };
 
   return (
     <View style={styles.container}>
-      {atraso === 0 ? (
-        <Text>El periodo está dentro del tiempo esperado, sin atraso.</Text>
-      ) : (
-        <>
-          <Animated.Text
-            style={[
-              styles.daysNumber,
-              { color: getColor(), opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
-            ]}
-          >
-            {atraso}
-          </Animated.Text>
-          <Text style={styles.label}>días de atraso</Text>
-          <TouchableOpacity style={styles.button} onPress={onRegistrar}>
-            <Text style={styles.buttonText}>Registrar regla</Text>
-          </TouchableOpacity>
-        </>
-      )}
+      {/* 🔴 Círculo con gradiente */}
+      <View style={styles.circle}
+      >
+        <Animated.Text
+          style={[
+            styles.daysNumber,
+            { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
+          ]}
+        >
+          {mensaje.dias}
+        </Animated.Text>
+        <Text style={styles.label}>{renderTexto()}</Text>
+      </View>
+
+      {/* 🔴 Botón con gradiente */}
+      <View style={styles.buttonWrapper}>
+      <TouchableOpacity onPress={onRegistrar} style={styles.button}>
+          <Text style={styles.buttonText}>Registrar regla</Text>
+      </TouchableOpacity>
+
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { 
-    padding: 20, 
-    backgroundColor: "#fff", 
-    borderRadius: 100, 
-    borderWidth: 10, 
-    borderColor: "#e1e1e1", 
-    alignItems: "center", 
-    justifyContent: "center", 
-    margin: 10 
+  container: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginVertical: 20,
+  },
+  circle: {
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "center",
+    borderWidth: 4,
+    borderColor: "#fff",
+    backgroundColor:"white",
+    shadowOpacity: 0.25,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 10,
+    elevation: 6,
+    padding: 10,
   },
   daysNumber: {
     fontSize: 80,
-    fontWeight: "bold",
+    fontFamily: "Poppins_700Bold",
+    color: "#2e335a",
+    textShadowColor: "rgba(0,0,0,0.15)",
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 4,
+    textAlign: "center",
   },
   label: {
-    fontSize: 20,
-    color: "#444",
-    marginVertical: 10,
+    fontSize: 14,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#2e335a",
+    marginTop: 2,
+    textAlign: "center",
+  },
+  buttonWrapper: {
+    marginTop: 20,
+    borderRadius: 30,
+    overflow: "hidden",
+    backgroundColor:"white"
   },
   button: {
-    borderColor: "#6f4da5",
-    borderWidth: 1.5,
-    borderRadius: 25,
-    paddingVertical: 10,
-    paddingHorizontal: 30,
-    marginTop: 15,
+    paddingVertical: 12,
+    paddingHorizontal: 40,
+    borderRadius: 30,
+    alignItems: "center",
   },
   buttonText: {
-    color: "#6f4da5",
-    fontWeight: "bold",
+    color: "#2e335a",
+    fontFamily: "Poppins_600SemiBold",
     fontSize: 16,
   },
 });
